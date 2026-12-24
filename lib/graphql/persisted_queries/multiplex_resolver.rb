@@ -10,9 +10,9 @@ module GraphQL
         @kwargs = kwargs
       end
 
-      def resolve
+      def resolve(&executor)
         resolve_persisted_queries
-        perform_multiplex
+        perform_multiplex(executor)
         results
       end
 
@@ -39,12 +39,16 @@ module GraphQL
         results[pos] = GraphQL::Query::Result.new(query: query, values: values)
       end
 
-      def perform_multiplex
+      def perform_multiplex(executor)
         resolve_idx = (0...@queries.count).select { |i| results[i].nil? }
-        multiplex_result = @schema.multiplex_original(
-          resolve_idx.map { |i| @queries.at(i) }, **@kwargs
-        )
+        multiplex_result = run_queries(resolve_idx.map { |i| @queries.at(i) }, executor)
         resolve_idx.each_with_index { |res_i, mult_i| results[res_i] = multiplex_result[mult_i] }
+      end
+
+      def run_queries(queries, executor)
+        return executor.call(queries) if executor
+
+        @schema.multiplex_original(queries, **@kwargs)
       end
     end
   end

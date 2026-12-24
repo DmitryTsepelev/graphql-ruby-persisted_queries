@@ -19,6 +19,7 @@ module GraphQL
           else
             schema.singleton_class.class_eval { alias_method :multiplex_original, :multiplex }
             schema.singleton_class.prepend(MultiplexPatch)
+            schema.singleton_class.prepend(ExecutePatch) if execute_bypasses_multiplex?
           end
         end
 
@@ -36,6 +37,10 @@ module GraphQL
           check_graphql_version "> 2.2.5"
         end
 
+        def execute_bypasses_multiplex?
+          check_graphql_version ">= 2.6.17"
+        end
+
         def check_graphql_version(predicate)
           Gem::Dependency.new("graphql", predicate).match?("graphql", GraphQL::VERSION)
         end
@@ -45,6 +50,17 @@ module GraphQL
       module MultiplexPatch
         def multiplex(queries, **kwargs)
           MultiplexResolver.new(self, queries, **kwargs).resolve
+        end
+      end
+
+      # Patches GraphQL::Schema.execute, which skips multiplex since https://github.com/rmosolgo/graphql-ruby/pull/5925
+      module ExecutePatch
+        def execute(query_str = nil, **kwargs)
+          kwargs[:query] = query_str if query_str
+          results = MultiplexResolver.new(self, [kwargs]).resolve do |queries|
+            queries.map { |query| super(**query) }
+          end
+          results.first
         end
       end
 
