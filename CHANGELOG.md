@@ -2,6 +2,8 @@
 
 ## master
 
+## 2.0.1 (2026-12-25)
+
 - [PR#89](https://github.com/DmitryTsepelev/graphql-ruby-persisted_queries/pull/89)
 Rename `ResolverHelpers#hash` to `query_hash` so it no longer overrides `Module#hash` and `Object#hash` ([@andrewmarkle][])
 
